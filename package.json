@@ -1,0 +1,12 @@
+{
+  "name": "inventory-rebalancing-calculator",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Standalone inventory rebalancing calculator: static page plus Vercel API routes.",
+  "scripts": {
+    "dev": "node dev-server.js",
+    "test": "node test/smoke.js"
+  },
+  "engines": { "node": ">=18" }
+}

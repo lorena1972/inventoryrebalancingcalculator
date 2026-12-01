@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Inventory Rebalancing Calculator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a precise planning tool, Vercel-dashboard calm: monochrome, hairlines, numbers first.
+   IDEA: a network control panel; the lane map shows stock physically moving between nodes.
+   PICTURE: US lane map with arcs sized by units moved, beside before/after status bars.
+   COLOUR and TYPE: black/white with gray hairlines; status-only colour (red short, green healthy, amber excess); Geist + Geist Mono for figures.
+   LAYOUT: settings rail on the left, results column on the right; stacks below 900px. */
+:root{color-scheme:light dark;
+--bg:light-dark(#fafafa,#0a0a0a);--card:light-dark(#fff,#111);--ink:light-dark(#0a0a0a,#ededed);--mute:light-dark(#666,#a1a1a1);
+--line:light-dark(#eaeaea,#262626);--line2:light-dark(#d4d4d4,#3a3a3a);--soft:light-dark(#f4f4f5,#1a1a1a);
+--blue:light-dark(#0070f3,#3291ff);
+--r:light-dark(#d93036,#ff6166);--rb:light-dark(#ffe9ea,#3c1618);
+--g:light-dark(#1a7f4b,#4ccf8a);--gb:light-dark(#e3f6ea,#0f2e1e);
+--a:light-dark(#b25e00,#ffb224);--ab:light-dark(#fff3dc,#3a2a0c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Geist,system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+.num,td.n,input[type=number]{font-family:"Geist Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+header{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;padding:14px max(3vw,16px);border-bottom:1px solid var(--line);background:var(--card);position:sticky;top:0;z-index:5}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:16px}
+.brand svg{flex:none}
+.sub{color:var(--mute);font-size:13px}
+.btn{font:500 14px Geist,sans-serif;min-height:40px;padding:0 14px;border-radius:6px;border:1px solid var(--line2);background:var(--card);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.btn:hover{background:var(--soft)}
+.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.pri:hover{opacity:.88}
+.btn:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.wrap{display:grid;grid-template-columns:290px minmax(0,1fr);gap:24px;padding:24px max(3vw,16px) 64px;max-width:1440px;margin:0 auto}
+aside{position:sticky;top:84px;align-self:start;display:grid;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px}
+.pad{padding:18px}
+h1{font-size:clamp(24px,3vw,34px);line-height:1.1;letter-spacing:-.03em;margin:0 0 6px;text-wrap:balance;font-weight:600}
+h2{font-size:18px;letter-spacing:-.01em;margin:0;font-weight:600}
+h3{font-size:14px;margin:0 0 10px;font-weight:600}
+.field{display:grid;gap:6px;margin-bottom:14px}
+.field label{font-size:13px;font-weight:500}
+.field .hint{font-size:12px;color:var(--mute);line-height:1.4}
+.inrow{display:flex;align-items:center;border:1px solid var(--line2);border-radius:6px;background:var(--card);overflow:hidden}
+.inrow span{padding:0 10px;color:var(--mute);font-size:13px;white-space:nowrap}
+input,select{font:16px Geist,sans-serif;color:var(--ink);background:var(--card);border:1px solid var(--line2);border-radius:6px;min-height:40px;padding:0 10px;width:100%}
+.inrow input{border:0;border-radius:0}
+input[type=range]{padding:0;border:0;min-height:28px;accent-color:var(--ink)}
+.main{display:grid;gap:20px}
+.head{display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--line);border-radius:10px;background:var(--card);overflow:hidden}
+.kpi{padding:16px 18px;border-left:1px solid var(--line)}
+.kpi:first-child{border-left:0}
+.kpi .l{font-size:13px;color:var(--mute)}
+.kpi .v{font:500 clamp(24px,2.6vw,32px)/1.15 "Geist Mono",monospace;letter-spacing:-.03em;margin:6px 0 2px;white-space:nowrap}
+.kpi .d{font-size:13px;color:var(--mute)}
+.kpi .v .arrow{color:var(--mute);font-size:.7em;margin:0 4px}
+.good{color:var(--g)}.bad{color:var(--r)}
+.two{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:20px}
+.sec-h{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--line)}
+.fig{position:relative;min-height:340px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--mute)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.i-r{background:var(--r)}.i-g{background:var(--g)}.i-a{background:var(--a)}
+.locs{padding:10px 18px 18px;display:grid;gap:14px}
+.loc .t{display:flex;justify-content:space-between;gap:8px;font-size:13px;font-weight:500;margin-bottom:6px}
+.loc .t span{color:var(--mute);font-weight:400}
+.bar{display:flex;height:12px;border-radius:3px;overflow:hidden;gap:2px;margin:3px 0}
+.bar div{height:100%}
+.brow{display:grid;grid-template-columns:44px minmax(0,1fr) 92px;align-items:center;gap:8px;font-size:12px;color:var(--mute)}
+.brow .c{text-align:right;font-family:"Geist Mono",monospace;white-space:nowrap}
+.seg{display:inline-flex;border:1px solid var(--line2);border-radius:6px;overflow:hidden}
+.seg button{font:500 13px Geist,sans-serif;min-height:36px;padding:0 12px;border:0;background:var(--card);color:var(--mute);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{font-weight:500;color:var(--mute);text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap;background:var(--card)}
+td{padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:0}
+td.n,th.n{text-align:right;white-space:nowrap}
+.heat td,.heat th{text-align:center;padding:6px}
+.heat th:first-child,.heat td:first-child{text-align:left;padding-left:16px;white-space:nowrap}
+.cell{display:block;border-radius:5px;padding:7px 4px;font:500 13px "Geist Mono",monospace;white-space:nowrap}
+.cell small{display:block;font-size:11px;opacity:.75;font-weight:400}
+.s-r{background:var(--rb);color:var(--r)}.s-g{background:var(--gb);color:var(--g)}.s-a{background:var(--ab);color:var(--a)}
+.cell.chg{box-shadow:inset 0 0 0 1.5px currentColor}
+.chip{display:inline-block;font-size:11px;font-weight:500;padding:1px 7px;border-radius:99px;white-space:nowrap}
+.why{color:var(--mute);min-width:260px}
+.empty{padding:28px 18px;color:var(--mute);text-align:center}
+details{border-top:1px solid var(--line)}
+summary{cursor:pointer;padding:12px 18px;font-size:13px;font-weight:500;list-style-position:inside}
+.tabs{display:flex;gap:4px;padding:8px 10px 0;border-bottom:1px solid var(--line);overflow-x:auto}
+.tabs button{font:500 14px Geist,sans-serif;min-height:40px;padding:0 12px;border:0;background:none;color:var(--mute);cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--ink)}
+.ed input{min-height:34px;font-size:14px;padding:0 8px;width:86px;text-align:right}
+.ed input.w{width:200px;text-align:left;font-family:Geist,sans-serif}
+.lane{display:flex;gap:4px;align-items:center;white-space:nowrap}
+.lane input{width:64px}
+.lane span{font-size:11px;color:var(--mute)}
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 18px;border-bottom:1px solid var(--line)}
+.toolbar select{width:auto}
+.logic{padding:6px 22px 22px;max-width:860px}
+.logic ol{padding-left:20px;margin:10px 0}
+.logic li{margin:8px 0}
+.logic b{font-weight:600}
+.tag{font-family:"Geist Mono",monospace;font-size:.92em;background:var(--soft);padding:1px 5px;border-radius:4px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.note{font-size:12px;color:var(--mute)}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.on{opacity:1}
+@media (prefers-reduced-motion:reduce){.toast{transition:none}.flow{animation:none!important}}
+@keyframes dash{to{stroke-dashoffset:-24}}
+.flow{animation:dash 1.2s linear infinite}
+@media(max-width:1100px){.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}aside{position:static;grid-template-columns:minmax(0,1fr)}header{position:static}}
+@media(max-width:700px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi:nth-child(3){border-left:0}.kpi:nth-child(n+3){border-top:1px solid var(--line)}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 16px;padding-inline-start:calc(8em + 16px);text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.why{min-width:0}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header>
+  <div class="brand"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 22 20H2z" fill="currentColor"/></svg>Inventory rebalancing <span class="sub" id="seedLbl"></span></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <button class="btn" id="regen" type="button"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></svg>Regenerate random data</button>
+  </div>
+</header>
+
+<div class="wrap">
+<aside>
+  <form class="card pad" id="settings" onsubmit="return false">
+    <h3>Settings</h3>
+    <div class="field"><label for="target">Target cover</label>
+      <div class="inrow"><input id="target" type="number" min="1" max="20" step="0.5" inputmode="decimal"><span>weeks</span></div>
+      <div class="hint">Receivers are filled up to this. Donors are never drawn below it.</div></div>
+    <div class="field"><label for="minq">Minimum transfer quantity</label>
+      <div class="inrow"><input id="minq" type="number" min="0" step="1" inputmode="numeric"><span>units</span></div></div>
+    <div class="field"><label for="round">Round transfers to</label>
+      <select id="round"><option value="each">Each (no rounding)</option><option value="case">Case pack (per SKU)</option><option value="pallet">Full pallet</option></select></div>
+    <div class="field" id="cppF"><label for="cpp">Cases per pallet</label>
+      <div class="inrow"><input id="cpp" type="number" min="1" step="1" inputmode="numeric"><span>cases</span></div></div>
+    <div class="field"><label for="margin">Margin per unit lost (stockout cost)</label>
+      <div class="inrow"><span>$</span><input id="margin" type="number" min="0" step="0.5" inputmode="decimal"><span>/ unit</span></div></div>
+    <div class="field"><label for="fixed">Fixed cost per transfer</label>
+      <div class="inrow"><span>$</span><input id="fixed" type="number" min="0" step="5" inputmode="decimal"><span>/ ship</span></div>
+      <div class="hint">Handling, paperwork, dock time. Added to lane cost × units.</div></div>
+    <div class="field" style="margin:0"><label for="rank">Pick donors by</label>
+      <select id="rank"><option value="cost">Cost, then lead time</option><option value="lt">Lead time, then cost</option></select></div>
+  </form>
+  <p class="note" style="margin:0 4px">Demo data is randomly generated. Edit any number in the data tables below and results recalculate instantly. Your edits are remembered in this browser.</p>
+</aside>
+
+<main class="main">
+  <div class="head">
+    <div><h1 id="headline">Rebalancing plan</h1><div class="sub" id="subline"></div></div>
+  </div>
+
+  <div class="kpis" id="kpis"></div>
+
+  <div class="two">
+    <section class="card">
+      <div class="sec-h"><h2>Recommended flows</h2><div class="legend"><span>Line width = units moved</span><span><i class="i-r"></i>Node has SKUs short after</span><span><i class="i-g"></i>All covered</span></div></div>
+      <div class="fig" id="mapFig"><svg id="map" role="img" aria-label="Map of recommended transfers between locations"></svg></div>
+    </section>
+    <section class="card">
+      <div class="sec-h"><h2>Status by location</h2><div class="legend"><span><i class="i-r"></i>Below safety stock</span><span><i class="i-g"></i>Healthy</span><span><i class="i-a"></i>Above max</span></div></div>
+      <div class="locs" id="locBars"></div>
+    </section>
+  </div>
+
+  <section class="card">
+    <div class="sec-h"><h2>Weeks of cover by SKU and location</h2>
+      <div class="seg" role="group" aria-label="View"><button type="button" data-m="before" aria-pressed="false">Before</button><button type="button" data-m="after" aria-pressed="true">After</button></div></div>
+    <div class="scroll"><table class="heat" id="heat"></table></div>
+    <div class="note" style="padding:10px 18px;border-top:1px solid var(--line)">Cover = (on-hand + in-transit) ÷ weekly demand. Outlined cells change under the plan; small text shows the before value.</div>
+  </section>
+
+  <section class="card">
+    <div class="sec-h"><h2>Recommended transfers <span class="sub" id="trCount"></span></h2>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="dlBtn" type="button">Download CSV</button><button class="btn pri" id="cpBtn" type="button">Copy CSV</button></div></div>
+    <div id="trWrap"></div>
+    <details id="skDet"><summary id="skSum">Not resolved</summary><div id="skWrap"></div></details>
+  </section>
+
+  <section class="card">
+    <div class="sec-h"><h2>Input data</h2><span class="note">All cells are editable</span></div>
+    <div class="tabs" role="tablist">
+      <button role="tab" type="button" data-tab="inv" aria-selected="true">Inventory by SKU × location</button>
+      <button role="tab" type="button" data-tab="lane" aria-selected="false">Lanes: cost &amp; lead time</button>
+      <button role="tab" type="button" data-tab="sku" aria-selected="false">SKUs</button>
+    </div>
+    <div id="p-inv">
+      <div class="toolbar"><label for="fLoc" class="note">Show</label><select id="fLoc"></select><select id="fSku"></select><span class="note">Safety stock is the min; Max is the ceiling.</span></div>
+      <div class="scroll"><table class="ed" id="invT"></table></div>
+    </div>
+    <div id="p-lane" hidden><div class="toolbar note">Rows ship from, columns ship to. Each cell: $ per unit and lead time in days.</div><div class="scroll"><table class="ed" id="laneT"></table></div></div>
+    <div id="p-sku" hidden><div class="scroll"><table class="ed" id="skuT"></table></div></div>
+  </section>
+
+  <section class="card" id="logic">
+    <div class="sec-h"><h2>How the logic works</h2><button class="btn" id="cpLogic" type="button">Copy note</button></div>
+    <div class="logic" id="logicBody">
+      <p>The calculator looks at every SKU at every location, finds where stock is short and where it is in excess, and proposes transfers that fix shortages without creating new ones. Settings in square-cornered tags reflect the current values.</p>
+      <ol>
+        <li><b>Measure cover.</b> For each SKU-location, weeks of cover = (on-hand + in-transit) ÷ average weekly demand. In-transit stock counts because it is already on its way.</li>
+        <li><b>Classify.</b> A location below its safety stock (the min) is a <b>receiver</b>. A location above its max stock level is a <b>donor</b>. Everything in between is healthy and is left alone.</li>
+        <li><b>Protect donors.</b> A donor can give only what sits above the higher of its safety stock and its target cover of <span class="tag" data-v="target"></span>, and only from on-hand stock (in-transit units cannot be re-routed). A donor is never pulled below either line.</li>
+        <li><b>Size the need.</b> Each receiver is topped up to its target cover (or safety stock, if higher), but never above its max.</li>
+        <li><b>Prioritise.</b> Receivers are handled from the largest shortage below safety stock (in units) to the smallest. For each one, donors of that SKU are ranked by <span class="tag" data-v="rank"></span>.</li>
+        <li><b>Apply shipping rules.</b> Quantities are rounded to <span class="tag" data-v="round"></span>. A transfer below the <span class="tag" data-v="minq"></span> minimum is bumped up to it if the donor can spare it and the receiver has room under its max; otherwise that lane is skipped and the next donor is tried.</li>
+        <li><b>Check the economics.</b> Transfer cost = units × lane cost per unit + <span class="tag" data-v="fixed"></span> per shipment. Stockout cost avoided = units of demand that would otherwise go unmet before the end of the target-cover horizon × <span class="tag" data-v="margin"></span> margin. Demand that falls before the transfer can arrive (lead time) is not counted, because the transfer can’t save it. If the transfer costs more than the stockout it avoids, it is skipped.</li>
+        <li><b>Report.</b> Accepted transfers are applied in sequence, so later decisions see earlier ones. The before/after view, KPIs and CSV all come from the same result. Shortages that can’t be fixed are listed with the reason.</li>
+      </ol>
+      <p class="note">Simplifications: demand is treated as steady at the weekly average; one lane cost applies to all SKUs; donors are matched greedily (good, explainable answers, not a mathematically optimal network solve).</p>
+    </div>
+  </section>
+</main>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script type="module">
+import{LOCS,DEF,fmt,money,money2,wk,gen,compute,stat,toCSV}from'./rebalance.js';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=v=>{const x=parseFloat(v);return isFinite(x)&&x>=0?x:0};
+let st, res, mode='after';
+
+function save(){try{localStorage.setItem('rebal.v1',JSON.stringify(st))}catch(e){}}
+function load(){try{const x=JSON.parse(localStorage.getItem('rebal.v1'));if(x&&x.grid&&x.grid.length===10&&x.S)return x}catch(e){}return null}
+
+function renderOutputs(){
+  res=compute(st);const{grid,skus}=st,{pos,aft,tr,sk}=res,S=st.S;
+  let rB=0,rA=0,aB=0,aA=0;const skB=new Set(),skA=new Set();
+  grid.forEach((r,s)=>r.forEach((c,l)=>{if(pos[s][l]<c.ss){rB++;skB.add(s)}if(aft[s][l]<c.ss){rA++;skA.add(s)}if(pos[s][l]>c.max)aB++;if(aft[s][l]>c.max)aA++}));
+  const units=tr.reduce((a,t)=>a+t.q,0),cost=tr.reduce((a,t)=>a+t.cost,0),av=tr.reduce((a,t)=>a+t.avoid,0),val=tr.reduce((a,t)=>a+t.val,0);
+  $('headline').textContent=tr.length?`${tr.length} transfers cut at-risk positions from ${rB} to ${rA}`:'No transfers pass the rules at these settings';
+  $('subline').textContent=`${skus.length} SKUs × ${LOCS.length} locations · ${aB} positions above max before, ${aA} after · target cover ${S.target} wks`;
+  $('kpis').innerHTML=`
+   <div class="kpi"><div class="l">SKU-locations at risk</div><div class="v"><span class="bad">${rB}</span><span class="arrow">→</span><span class="${rA?'bad':'good'}">${rA}</span></div><div class="d">${skB.size} → ${skA.size} distinct SKUs below safety stock</div></div>
+   <div class="kpi"><div class="l">Units moved</div><div class="v">${fmt(units)}</div><div class="d">${tr.length} shipments</div></div>
+   <div class="kpi"><div class="l">Total transfer cost</div><div class="v">${money(cost)}</div><div class="d">${units?money2(cost/units)+' per unit':'—'}</div></div>
+   <div class="kpi"><div class="l">Est. stockouts avoided</div><div class="v good">${fmt(av)}</div><div class="d">units · ${money(val)} margin protected</div></div>`;
+  // location bars
+  $('locBars').innerHTML=LOCS.map((L,l)=>{
+    const cnt=arr=>{const k={r:0,g:0,a:0};grid.forEach((r,s)=>k[stat(arr[s][l],r[l])]++);return k};
+    const b=cnt(pos),a=cnt(aft),n=skus.length;
+    const bar=k=>`<div class="bar">${['r','g','a'].map(x=>k[x]?`<div class="i-${x}" style="width:${k[x]/n*100}%"></div>`:'').join('')}</div>`;
+    const inn=tr.filter(t=>t.to===l).reduce((x,t)=>x+t.q,0),out=tr.filter(t=>t.from===l).reduce((x,t)=>x+t.q,0);
+    return`<div class="loc"><div class="t">${esc(L.n)}<span class="num">${inn?'+'+fmt(inn):''}${inn&&out?' / ':''}${out?'−'+fmt(out):''}${!inn&&!out?'no moves':''}</span></div>
+      <div class="brow"><span>Before</span>${bar(b)}<span class="c">${b.r} · ${b.g} · ${b.a}</span></div>
+      <div class="brow"><span>After</span>${bar(a)}<span class="c">${a.r} · ${a.g} · ${a.a}</span></div></div>`}).join('');
+  // heatmap
+  $('heat').innerHTML=`<thead><tr><th>SKU</th>${LOCS.map(L=>`<th>${esc(L.n)}</th>`).join('')}</tr></thead><tbody>${grid.map((r,s)=>`<tr><td><b>${esc(skus[s].id)}</b> <span class="sub">${esc(skus[s].n)}</span></td>${r.map((c,l)=>{
+    const p=mode==='after'?aft[s][l]:pos[s][l],ch=mode==='after'&&aft[s][l]!==pos[s][l];
+    return`<td><span class="cell s-${stat(p,c)}${ch?' chg':''}" title="${esc(LOCS[l].n)}: ${fmt(p)} units, SS ${fmt(c.ss)}, max ${fmt(c.max)}">${wk(p,c.wd)}${ch?`<small>was ${wk(pos[s][l],c.wd)}</small>`:''}</span></td>`}).join('')}</tr>`).join('')}</tbody>`;
+  // transfers
+  $('trCount').textContent=tr.length?`· ${tr.length}`:'';
+  $('trWrap').innerHTML=tr.length?`<div class="scroll"><table class="stack"><thead><tr><th>SKU</th><th>From</th><th>To</th><th class="n">Qty</th><th class="n">$/unit</th><th class="n">Cost</th><th class="n">Lead time</th><th>Reason</th></tr></thead><tbody>${tr.map(t=>`<tr><td><b>${esc(skus[t.s].id)}</b><br><span class="sub">${esc(skus[t.s].n)}</span></td><td>${esc(LOCS[t.from].n)}</td><td>${esc(LOCS[t.to].n)}</td><td class="n">${fmt(t.q)}</td><td class="n">${money2(t.uc)}</td><td class="n">${money(t.cost)}</td><td class="n">${t.lt} d</td><td class="why">${esc(t.why)}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No transfer meets the minimum quantity and cost rules. Try a lower minimum, a higher margin per unit, or a lower fixed cost.</div>';
+  $('skSum').textContent=sk.length?`${sk.length} shortage${sk.length>1?'s':''} not resolved, with reasons`:'All shortages resolved';
+  $('skWrap').innerHTML=sk.length?`<div class="scroll"><table class="stack"><thead><tr><th>SKU</th><th>Location</th><th class="n">Cover after</th><th>Why not fixed</th></tr></thead><tbody>${sk.map(k=>`<tr><td><b>${esc(skus[k.s].id)}</b> ${esc(skus[k.s].n)}</td><td>${esc(LOCS[k.l].n)}</td><td class="n">${wk(k.p,grid[k.s][k.l].wd)} wks</td><td class="why">${esc(k.why)}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Nothing left below safety stock.</div>';
+  // logic values
+  const vals={target:`${S.target} weeks`,minq:`${fmt(S.minq)}-unit`,fixed:money2(S.fixed),margin:`${money2(S.margin)}/unit`,round:{each:'single units (no rounding)',case:'each SKU’s case pack',pallet:`full pallets (${S.cpp} cases)`}[S.round],rank:S.rank==='lt'?'shortest lead time, then lowest cost':'lowest cost per unit, then shortest lead time'};
+  document.querySelectorAll('[data-v]').forEach(e=>e.textContent=vals[e.dataset.v]);
+  // inventory cover cells
+  grid.forEach((r,s)=>r.forEach((c,l)=>updCv(s,l)));
+  drawMap();
+}
+function updCv(s,l){const e=$(`cv-${s}-${l}`);if(!e)return;const c=st.grid[s][l],p=c.oh+c.it,k=stat(p,c);e.innerHTML=`${wk(p,c.wd)} <span class="chip s-${k}">${k==='r'?'Short':k==='a'?'Excess':'OK'}</span>`}
+
+const mapSvg=$('map');
+function drawMap(){
+  if(!res)return;const W=mapSvg.clientWidth,H=mapSvg.clientHeight;if(!W||!H)return;
+  const small=W<420,px=small?30:54,lo=[-119,-74],la=[31.5,43];
+  const P=L=>[px+(L.lon-lo[0])/(lo[1]-lo[0])*(W-2*px),30+(la[1]-L.lat)/(la[1]-la[0])*(H-70)];
+  const agg={};res.tr.forEach(t=>{const k=t.from+'-'+t.to;(agg[k]??={f:t.from,t:t.to,q:0,n:0}).q+=t.q;agg[k].n++});
+  const arr=Object.values(agg),mx=Math.max(1,...arr.map(a=>a.q));
+  const shortAfter=l=>st.grid.reduce((a,r,s)=>a+(res.aft[s][l]<r[l].ss?1:0),0);
+  let arcs='',lbl='';
+  arr.forEach(a=>{const[x1,y1]=P(LOCS[a.f]),[x2,y2]=P(LOCS[a.t]),dx=x2-x1,dy=y2-y1,len=Math.hypot(dx,dy)||1;
+    const cx=(x1+x2)/2-dy/len*len*.2,cy=(y1+y2)/2+dx/len*len*.2,w=1.5+8*a.q/mx;
+    const sh=13/len,ex=x2-dx*sh,ey=y2-dy*sh;
+    arcs+=`<path d="M${x1},${y1} Q${cx},${cy} ${ex},${ey}" fill="none" stroke="var(--ink)" stroke-opacity=".16" stroke-width="${w+2}" stroke-linecap="round"/><path class="flow" d="M${x1},${y1} Q${cx},${cy} ${ex},${ey}" fill="none" stroke="var(--blue)" stroke-width="${w}" stroke-linecap="round" stroke-dasharray="8 4" marker-end="url(#ah)"/>`;
+    if(!small){const mx2=.25*x1+.5*cx+.25*ex,my=.25*y1+.5*cy+.25*ey;lbl+=`<text x="${mx2}" y="${my+4}" text-anchor="middle" font-size="11" font-family="Geist Mono" fill="var(--ink)" stroke="var(--card)" stroke-width="4" paint-order="stroke">${fmt(a.q)}</text>`}});
+  const nodes=LOCS.map((L,l)=>{const[x,y]=P(L),k=shortAfter(l),b=st.grid.reduce((a,r,s)=>a+(res.pos[s][l]<r[l].ss?1:0),0),fill=k?'var(--r)':'var(--g)';
+    const shape=L.dc?`<rect x="${x-9}" y="${y-9}" width="18" height="18" rx="3" fill="${fill}" stroke="var(--card)" stroke-width="3"/>`:`<circle cx="${x}" cy="${y}" r="9" fill="${fill}" stroke="var(--card)" stroke-width="3"/>`;
+    const pp=L.p,tx=pp==='r'?x+15:x,an=pp==='r'?'start':'middle',ty=pp==='t'?y-34:pp==='b'?y+24:y;
+    return shape+`<text x="${tx}" y="${ty-2}" text-anchor="${an}" font-size="13" font-weight="600" fill="var(--ink)" stroke="var(--card)" stroke-width="4" paint-order="stroke">${esc(small?L.c:L.n)}</text><text x="${tx}" y="${ty+13}" text-anchor="${an}" font-size="11" font-family="Geist Mono" fill="var(--mute)" stroke="var(--card)" stroke-width="4" paint-order="stroke">${b}→${k} short</text>`}).join('');
+  mapSvg.innerHTML=`<defs><marker id="ah" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="var(--blue)"/></marker></defs>${arr.length?'':`<text x="${W/2}" y="${H-12}" text-anchor="middle" font-size="13" fill="var(--mute)">No transfers recommended</text>`}${arcs}${nodes}${lbl}`;
+}
+const mapRO=new ResizeObserver(drawMap);mapRO.observe(mapSvg);
+
+function renderEditors(){
+  const{grid,skus,lanes}=st,fl=$('fLoc').value||'all',fs=$('fSku').value||'all';
+  $('fLoc').innerHTML=`<option value="all">All locations</option>`+LOCS.map((L,i)=>`<option value="${i}">${esc(L.n)}</option>`).join('');$('fLoc').value=fl;
+  $('fSku').innerHTML=`<option value="all">All SKUs</option>`+skus.map((k,i)=>`<option value="${i}">${esc(k.id)} ${esc(k.n)}</option>`).join('');$('fSku').value=fs;
+  const inp=(s,l,f)=>`<input type="number" min="0" step="1" inputmode="numeric" aria-label="${f}" data-t="g" data-s="${s}" data-l="${l}" data-f="${f}" value="${grid[s][l][f]}">`;
+  let rows='';grid.forEach((r,s)=>r.forEach((c,l)=>{if((fl!=='all'&&+fl!==l)||(fs!=='all'&&+fs!==s))return;
+    rows+=`<tr><td><b>${esc(skus[s].id)}</b></td><td>${esc(LOCS[l].n)}</td>${['oh','it','wd','ss','max'].map(f=>`<td class="n">${inp(s,l,f)}</td>`).join('')}<td class="n" id="cv-${s}-${l}"></td></tr>`}));
+  $('invT').innerHTML=`<thead><tr><th>SKU</th><th>Location</th><th class="n">On-hand</th><th class="n">In-transit</th><th class="n">Wk demand</th><th class="n">Safety stock (min)</th><th class="n">Max</th><th class="n">Cover (wks)</th></tr></thead><tbody>${rows}</tbody>`;
+  $('laneT').innerHTML=`<thead><tr><th>From \\ To</th>${LOCS.map(L=>`<th>${esc(L.n)}</th>`).join('')}</tr></thead><tbody>${LOCS.map((A,i)=>`<tr><td><b>${esc(A.n)}</b></td>${LOCS.map((B,j)=>i===j?'<td class="sub" style="text-align:center">—</td>':`<td><div class="lane"><span>$</span><input type="number" min="0" step="0.01" inputmode="decimal" aria-label="Cost ${esc(A.n)} to ${esc(B.n)}" data-t="ln" data-a="${i}" data-b="${j}" data-f="cost" value="${lanes[i][j].cost}"><input type="number" min="0" step="1" inputmode="numeric" aria-label="Lead time days ${esc(A.n)} to ${esc(B.n)}" data-t="ln" data-a="${i}" data-b="${j}" data-f="lt" value="${lanes[i][j].lt}" style="width:52px"><span>d</span></div></td>`).join('')}</tr>`).join('')}</tbody>`;
+  $('skuT').innerHTML=`<thead><tr><th>SKU</th><th>Description</th><th class="n">Case pack (units)</th></tr></thead><tbody>${skus.map((k,s)=>`<tr><td><b>${esc(k.id)}</b></td><td><input class="w" type="text" aria-label="Description" data-t="k" data-s="${s}" data-f="n" value="${esc(k.n)}"></td><td class="n"><input type="number" min="1" step="1" inputmode="numeric" aria-label="Case pack" data-t="k" data-s="${s}" data-f="cs" value="${k.cs}"></td></tr>`).join('')}</tbody>`;
+}
+function renderSettings(){const S=st.S;for(const k in DEF)$(k).value=S[k];$('cppF').hidden=S.round!=='pallet';$('seedLbl').textContent=`· demo seed ${st.seed}`}
+function renderAll(){renderSettings();renderEditors();renderOutputs()}
+
+let tm;function upd(){clearTimeout(tm);renderOutputs();tm=setTimeout(save,300)}
+document.addEventListener('input',e=>{const t=e.target,d=t.dataset;
+  if(t.closest('#settings')){const k=t.id;st.S[k]=k==='round'||k==='rank'?t.value:num(t.value);$('cppF').hidden=st.S.round!=='pallet';if(k==='cpp'&&!st.S.cpp)st.S.cpp=1;upd();return}
+  if(d.t==='g'){st.grid[d.s][d.l][d.f]=Math.round(num(t.value));upd()}
+  else if(d.t==='ln'){st.lanes[d.a][d.b][d.f]=num(t.value);upd()}
+  else if(d.t==='k'){if(d.f==='n')st.skus[d.s].n=t.value;else st.skus[d.s].cs=Math.max(1,Math.round(num(t.value)));upd()}
+});
+document.addEventListener('change',e=>{if(e.target.id==='round'||e.target.id==='rank'){st.S[e.target.id]=e.target.value;$('cppF').hidden=st.S.round!=='pallet';upd()}});
+$('fLoc').onchange=$('fSku').onchange=()=>{renderEditors();res&&st.grid.forEach((r,s)=>r.forEach((c,l)=>updCv(s,l)))};
+$('regen').onclick=()=>{const S=st.S;st={...gen(Math.floor(Math.random()*9000)+1000),S};$('fLoc').value='all';$('fSku').value='all';renderAll();save();toast('New demo data generated')};
+document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{mode=b.dataset.m;document.querySelectorAll('.seg button').forEach(x=>x.setAttribute('aria-pressed',x===b));renderOutputs()});
+document.querySelectorAll('[role=tab]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[role=tab]').forEach(x=>{x.setAttribute('aria-selected',x===b);$('p-'+x.dataset.tab).hidden=x!==b})});
+
+let tt;function toast(m){const e=$('toast');e.textContent=m;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),2200)}
+async function copy(text,msg){try{await navigator.clipboard.writeText(text);toast(msg)}catch(e){toast('Copy was blocked by the browser')}}
+$('cpBtn').onclick=()=>{if(!res.tr.length)return toast('No transfers to export');copy(toCSV(st,res),'CSV copied, paste into Excel or Sheets')};
+$('cpLogic').onclick=()=>copy($('logicBody').innerText,'Logic note copied');
+// Download CSV: the server recomputes the plan from the current inputs and returns the file.
+// If the API is unreachable (e.g. the page is opened from disk), the CSV is built in the browser instead.
+function saveFile(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+$('dlBtn').onclick=async()=>{if(!res.tr.length)return toast('No transfers to export');
+  const name='rebalancing-transfers.csv';
+  try{const r=await fetch('/api/export',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(st)});
+    if(!r.ok)throw new Error(await r.text());saveFile(await r.blob(),name);toast('CSV downloaded')}
+  catch(e){saveFile(new Blob([toCSV(st,res)],{type:'text/csv'}),name);toast('CSV downloaded (built in browser)')}};
+
+st=load()||{...gen(4821),S:{...DEF}};st.S={...DEF,...st.S};
+renderAll();
+</script>
+</body>
+</html>
